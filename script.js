@@ -1,318 +1,193 @@
+// =====================================================
+//  PHARMACY MANAGEMENT SYSTEM - script.js
+//  Data is saved in the browser using localStorage,
+//  so it stays even after refreshing the page.
+// =====================================================
 
-// 1. Store project data
+// ---------- STEP 1: Load saved data (or start with empty lists) ----------
+let medicines = JSON.parse(localStorage.getItem("medicines")) || [];
+let sales = JSON.parse(localStorage.getItem("sales")) || [];
 
-let medicines = [];
-let customers = [];
-let suppliers = [];
-let sales = [];
-
-
-// 2. Navigation between pages
-
-let navButtons = document.querySelectorAll(".nav-link");
-let pages = document.querySelectorAll(".page");
-
-navButtons.forEach(function(button) {
-
-    button.addEventListener("click", function() {
-
-        // Remove active class from all buttons
-        navButtons.forEach(function(btn) {
-            btn.classList.remove("active");
-        });
-
-        // Hide all pages
-        pages.forEach(function(page) {
-            page.classList.remove("active");
-        });
-
-        // Activate selected button
-        button.classList.add("active");
-
-        // Show selected page
-        let pageId = button.getAttribute("data-page");
-        document.getElementById(pageId).classList.add("active");
-
-    });
-
-});
+// ---------- STEP 2: Get HTML elements we need ----------
+const form = document.getElementById("medicineForm");
+const table = document.getElementById("medicineTable");
+const searchBox = document.getElementById("search");
+const emptyMessage = document.getElementById("emptyMessage");
+const salesList = document.getElementById("salesList");
 
 
-// 3. Add Medicine
-
-let medicineForm = document.getElementById("medicineForm");
-
-medicineForm.addEventListener("submit", function(event) {
-
-    event.preventDefault();
-
-    let name = document.getElementById("medicineName").value;
-    let category = document.getElementById("medicineCategory").value;
-    let price = Number(document.getElementById("medicinePrice").value);
-    let quantity = Number(document.getElementById("medicineQuantity").value);
-    let expiry = document.getElementById("medicineExpiry").value;
-
-    let medicine = {
-        name: name,
-        category: category,
-        price: price,
-        quantity: quantity,
-        expiry: expiry
-    };
-
-    medicines.push(medicine);
-
-    medicineForm.reset();
-
-    displayMedicines();
-
-    alert("Medicine added successfully!");
-
-});
-
-
-// 4. Display Medicines
-
-function displayMedicines() {
-
-    let medicineTable = document.getElementById("medicineTable");
-    let dashboardTable = document.getElementById("dashboardMedicineTable");
-
-    medicineTable.innerHTML = "";
-    dashboardTable.innerHTML = "";
-
-    medicines.forEach(function(medicine) {
-
-        let row = `
-            <tr>
-                <td>${medicine.name}</td>
-                <td>${medicine.category}</td>
-                <td>₹${medicine.price}</td>
-                <td>${medicine.quantity}</td>
-                <td>${medicine.expiry}</td>
-            </tr>
-        `;
-
-        medicineTable.innerHTML += row;
-
-        let dashboardRow = `
-            <tr>
-                <td>${medicine.name}</td>
-                <td>₹${medicine.price}</td>
-                <td>${medicine.quantity}</td>
-            </tr>
-        `;
-
-        dashboardTable.innerHTML += dashboardRow;
-
-    });
-
-    updateDashboard();
-    displayInventory();
-
+// ---------- STEP 3: Save data to localStorage ----------
+function saveData() {
+  localStorage.setItem("medicines", JSON.stringify(medicines));
+  localStorage.setItem("sales", JSON.stringify(sales));
 }
 
 
-// 5. Display Inventory
+// ---------- STEP 4: Check status of a medicine ----------
+function getStatus(medicine) {
+  let today = new Date();
+  let expiryDate = new Date(medicine.expiry);
 
-function displayInventory() {
-
-    let inventoryTable = document.getElementById("inventoryTable");
-
-    inventoryTable.innerHTML = "";
-
-    medicines.forEach(function(medicine) {
-
-        let status = "Available";
-
-        if (medicine.quantity <= 10) {
-            status = "Low Stock";
-        }
-
-        let row = `
-            <tr>
-                <td>${medicine.name}</td>
-                <td>${medicine.quantity}</td>
-                <td>${status}</td>
-            </tr>
-        `;
-
-        inventoryTable.innerHTML += row;
-
-    });
-
+  if (expiryDate < today) {
+    return "Expired";
+  } else if (medicine.quantity < 10) {
+    return "Low Stock";
+  } else {
+    return "In Stock";
+  }
 }
 
 
-// 6. Update Dashboard
+// ---------- STEP 5: Add a new medicine ----------
+form.addEventListener("submit", function (event) {
+  event.preventDefault();   // stops the page from reloading
 
-function updateDashboard() {
+  // Make an object with the values typed in the form
+  let newMedicine = {
+    name: document.getElementById("name").value,
+    company: document.getElementById("company").value,
+    price: Number(document.getElementById("price").value),
+    quantity: Number(document.getElementById("quantity").value),
+    expiry: document.getElementById("expiry").value
+  };
 
-    document.getElementById("totalMedicines").innerText = medicines.length;
-
-    document.getElementById("totalCustomers").innerText = customers.length;
-
-    let totalAmount = 0;
-
-    sales.forEach(function(sale) {
-        totalAmount = totalAmount + sale.total;
-    });
-
-    document.getElementById("totalSales").innerText = "₹" + totalAmount;
-
-    let lowStockCount = 0;
-
-    medicines.forEach(function(medicine) {
-
-        if (medicine.quantity <= 10) {
-            lowStockCount++;
-        }
-
-    });
-
-    document.getElementById("lowStock").innerText = lowStockCount;
-
-    document.getElementById("reportSales").innerText = "₹" + totalAmount;
-
-}
-
-
-// 7. Add Customer
-
-let customerForm = document.getElementById("customerForm");
-
-customerForm.addEventListener("submit", function(event) {
-
-    event.preventDefault();
-
-    let name = document.getElementById("newCustomerName").value;
-    let phone = document.getElementById("customerPhone").value;
-
-    let customer = {
-        name: name,
-        phone: phone
-    };
-
-    customers.push(customer);
-
-    let row = `
-        <tr>
-            <td>${customer.name}</td>
-            <td>${customer.phone}</td>
-        </tr>
-    `;
-
-    document.getElementById("customerTable").innerHTML += row;
-
-    customerForm.reset();
-
-    updateDashboard();
-
-    alert("Customer added successfully!");
-
+  medicines.push(newMedicine);   // add to the array
+  saveData();
+  form.reset();                  // clear the form
+  showMedicines();
 });
 
 
-// 8. Add Supplier
+// ---------- STEP 6: Show medicines in the table ----------
+function showMedicines() {
+  let searchText = searchBox.value.toLowerCase();
+  table.innerHTML = "";          // clear old rows
 
-let supplierForm = document.getElementById("supplierForm");
+  let shown = 0;
 
-supplierForm.addEventListener("submit", function(event) {
+  for (let i = 0; i < medicines.length; i++) {
+    let m = medicines[i];
 
-    event.preventDefault();
-
-    let name = document.getElementById("supplierName").value;
-    let phone = document.getElementById("supplierPhone").value;
-
-    let supplier = {
-        name: name,
-        phone: phone
-    };
-
-    suppliers.push(supplier);
-
-    let row = `
-        <tr>
-            <td>${supplier.name}</td>
-            <td>${supplier.phone}</td>
-        </tr>
-    `;
-
-    document.getElementById("supplierTable").innerHTML += row;
-
-    supplierForm.reset();
-
-    alert("Supplier added successfully!");
-
-});
-
-
-// 9. Generate Bill
-
-let billingForm = document.getElementById("billingForm");
-
-billingForm.addEventListener("submit", function(event) {
-
-    event.preventDefault();
-
-    let customerName = document.getElementById("customerName").value;
-    let medicineName = document.getElementById("billMedicine").value;
-    let quantity = Number(document.getElementById("billQuantity").value);
-
-    let foundMedicine = null;
-
-    medicines.forEach(function(medicine) {
-
-        if (medicine.name.toLowerCase() === medicineName.toLowerCase()) {
-            foundMedicine = medicine;
-        }
-
-    });
-
-    if (foundMedicine === null) {
-
-        alert("Medicine not found!");
-        return;
-
+    // Skip medicines that do not match the search text
+    if (!m.name.toLowerCase().includes(searchText)) {
+      continue;
     }
 
-    if (quantity > foundMedicine.quantity) {
+    let status = getStatus(m);
+    let cssClass = "ok";
+    if (status === "Low Stock") cssClass = "low";
+    if (status === "Expired") cssClass = "expired";
 
-        alert("Not enough stock available!");
-        return;
-
-    }
-
-    let total = foundMedicine.price * quantity;
-
-    foundMedicine.quantity = foundMedicine.quantity - quantity;
-
-    let sale = {
-        customer: customerName,
-        medicine: medicineName,
-        quantity: quantity,
-        total: total
-    };
-
-    sales.push(sale);
-
-    let row = `
-        <tr>
-            <td>${sale.customer}</td>
-            <td>${sale.medicine}</td>
-            <td>${sale.quantity}</td>
-            <td>₹${sale.total}</td>
-        </tr>
+    // Add one table row for this medicine
+    table.innerHTML += `
+      <tr>
+        <td>${m.name}</td>
+        <td>${m.company}</td>
+        <td>${m.price}</td>
+        <td>${m.quantity}</td>
+        <td>${m.expiry}</td>
+        <td class="${cssClass}">${status}</td>
+        <td>
+          <button class="sell-btn" onclick="sellMedicine(${i})">Sell</button>
+          <button class="delete-btn" onclick="deleteMedicine(${i})">Delete</button>
+        </td>
+      </tr>
     `;
+    shown++;
+  }
 
-    document.getElementById("salesTable").innerHTML += row;
+  // Show "no medicines" message if nothing is displayed
+  emptyMessage.style.display = shown === 0 ? "block" : "none";
 
-    billingForm.reset();
+  updateSummary();
+}
 
-    displayMedicines();
 
-    updateDashboard();
+// ---------- STEP 7: Sell a medicine ----------
+function sellMedicine(index) {
+  let m = medicines[index];
 
-    alert("Bill generated successfully! Total: ₹" + total);
+  if (getStatus(m) === "Expired") {
+    alert("This medicine is expired and cannot be sold.");
+    return;
+  }
 
-});
+  let qty = Number(prompt("How many units of " + m.name + " do you want to sell?"));
+
+  if (qty <= 0 || isNaN(qty)) {
+    return;   // user cancelled or typed something wrong
+  }
+  if (qty > m.quantity) {
+    alert("Not enough stock! Only " + m.quantity + " available.");
+    return;
+  }
+
+  m.quantity = m.quantity - qty;   // reduce the stock
+
+  // Save this sale in the history
+  sales.unshift({
+    name: m.name,
+    qty: qty,
+    total: qty * m.price,
+    date: new Date().toLocaleString()
+  });
+
+  saveData();
+  showMedicines();
+  showSales();
+}
+
+
+// ---------- STEP 8: Delete a medicine ----------
+function deleteMedicine(index) {
+  if (confirm("Delete " + medicines[index].name + "?")) {
+    medicines.splice(index, 1);   // remove 1 item at this position
+    saveData();
+    showMedicines();
+  }
+}
+
+
+// ---------- STEP 9: Update the 4 summary boxes ----------
+function updateSummary() {
+  let low = 0;
+  let expired = 0;
+  let value = 0;
+
+  for (let i = 0; i < medicines.length; i++) {
+    let status = getStatus(medicines[i]);
+    if (status === "Low Stock") low++;
+    if (status === "Expired") expired++;
+    value += medicines[i].price * medicines[i].quantity;
+  }
+
+  document.getElementById("totalMedicines").textContent = medicines.length;
+  document.getElementById("lowStock").textContent = low;
+  document.getElementById("expiredCount").textContent = expired;
+  document.getElementById("totalValue").textContent = value;
+}
+
+
+// ---------- STEP 10: Show sales history ----------
+function showSales() {
+  salesList.innerHTML = "";
+
+  if (sales.length === 0) {
+    salesList.innerHTML = "<li>No sales yet.</li>";
+    return;
+  }
+
+  for (let i = 0; i < sales.length; i++) {
+    let s = sales[i];
+    salesList.innerHTML += `<li>${s.date} - Sold ${s.qty} x ${s.name} = ₹${s.total}</li>`;
+  }
+}
+
+
+// ---------- STEP 11: Search while typing ----------
+searchBox.addEventListener("input", showMedicines);
+
+
+// ---------- STEP 12: Run when the page opens ----------
+showMedicines();
+showSales();
