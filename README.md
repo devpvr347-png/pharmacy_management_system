@@ -30,7 +30,6 @@ Technology Stack
 Project Structure
 
 City Pharmacy/
-│
 ├── index.html
 ├── style.css
 ├── script.js
